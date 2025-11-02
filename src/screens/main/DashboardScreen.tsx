@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View, StyleSheet, ScrollView, RefreshControl } from 'react-native';
-import { Card, Title, Paragraph, Chip, FAB, ActivityIndicator } from 'react-native-paper';
+import { Card, Title, Paragraph, Chip, FAB, ActivityIndicator, useTheme } from 'react-native-paper';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBLE } from '../../contexts/BLEContext';
@@ -16,6 +16,7 @@ interface Stats {
 
 const DashboardScreen: React.FC = () => {
   const { user, token } = useAuth();
+  const paperTheme = useTheme();
   const { connectedTags } = useBLE();
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -73,13 +74,13 @@ const DashboardScreen: React.FC = () => {
   if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color="#6200EE" />
+        <ActivityIndicator size="large" color={paperTheme.colors.primary} />
       </View>
     );
   }
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: paperTheme.colors.background }]}>
       <ScrollView 
         style={styles.scrollView}
         refreshControl={
@@ -87,7 +88,7 @@ const DashboardScreen: React.FC = () => {
         }
       >
         {/* Welcome Card */}
-        <Card style={styles.welcomeCard}>
+        <Card style={[styles.welcomeCard, { backgroundColor: paperTheme.colors.primary }] }>
           <Card.Content>
             <Title style={styles.welcomeTitle}>
               Olá, {user?.name}! 👋
@@ -101,15 +102,15 @@ const DashboardScreen: React.FC = () => {
         {/* Stats Cards */}
         {stats && (
           <View style={styles.statsContainer}>
-            <Card style={styles.statCard}>
+            <Card style={[styles.statCard, { backgroundColor: paperTheme.colors.surface }] }>
               <Card.Content style={styles.statContent}>
-                <Ionicons name="list" size={24} color="#6200EE" />
+                <Ionicons name="list" size={24} color={paperTheme.colors.primary} />
                 <Title style={styles.statNumber}>{stats.totalTags}</Title>
                 <Paragraph style={styles.statLabel}>Total de Tags</Paragraph>
               </Card.Content>
             </Card>
 
-            <Card style={styles.statCard}>
+            <Card style={[styles.statCard, { backgroundColor: paperTheme.colors.surface }] }>
               <Card.Content style={styles.statContent}>
                 <Ionicons name="checkmark-circle" size={24} color="#4CAF50" />
                 <Title style={styles.statNumber}>{stats.activeTags}</Title>
@@ -117,7 +118,7 @@ const DashboardScreen: React.FC = () => {
               </Card.Content>
             </Card>
 
-            <Card style={styles.statCard}>
+            <Card style={[styles.statCard, { backgroundColor: paperTheme.colors.surface }] }>
               <Card.Content style={styles.statContent}>
                 <Ionicons name="pause-circle" size={24} color="#FF9800" />
                 <Title style={styles.statNumber}>{stats.inactiveTags}</Title>
@@ -125,7 +126,7 @@ const DashboardScreen: React.FC = () => {
               </Card.Content>
             </Card>
 
-            <Card style={styles.statCard}>
+            <Card style={[styles.statCard, { backgroundColor: paperTheme.colors.surface }] }>
               <Card.Content style={styles.statContent}>
                 <Ionicons name="close-circle" size={24} color="#F44336" />
                 <Title style={styles.statNumber}>{stats.disconnectedTags}</Title>
@@ -136,15 +137,15 @@ const DashboardScreen: React.FC = () => {
         )}
 
         {/* Connected Tags */}
-        <Card style={styles.tagsCard}>
+        <Card style={[styles.tagsCard, { backgroundColor: paperTheme.colors.surface }] }>
           <Card.Content>
-            <Title style={styles.cardTitle}>Tags Conectadas</Title>
+            <Title style={[styles.cardTitle, { color: paperTheme.colors.onSurface }]}>Tags Conectadas</Title>
             {connectedTags.length > 0 ? (
               connectedTags.map((tag) => (
                 <View key={tag.id} style={styles.tagItem}>
                   <View style={styles.tagInfo}>
-                    <Paragraph style={styles.tagName}>{tag.name}</Paragraph>
-                    <Paragraph style={styles.tagMac}>{tag.macAddress}</Paragraph>
+                    <Paragraph style={[styles.tagName, { color: paperTheme.colors.onSurface }]}>{tag.name}</Paragraph>
+                    <Paragraph style={[styles.tagMac, { color: paperTheme.colors.onSurfaceVariant }]}>{tag.macAddress}</Paragraph>
                   </View>
                   <Chip 
                     style={[styles.statusChip, { backgroundColor: getStatusColor(tag.status) }]}
@@ -155,7 +156,7 @@ const DashboardScreen: React.FC = () => {
                 </View>
               ))
             ) : (
-              <Paragraph style={styles.emptyText}>
+              <Paragraph style={[styles.emptyText, { color: paperTheme.colors.onSurfaceVariant }]}>
                 Nenhuma tag conectada no momento
               </Paragraph>
             )}
@@ -164,14 +165,14 @@ const DashboardScreen: React.FC = () => {
 
         {/* Recent Connections */}
         {stats?.recentConnections && stats.recentConnections.length > 0 && (
-          <Card style={styles.logsCard}>
+          <Card style={[styles.logsCard, { backgroundColor: paperTheme.colors.surface }] }>
             <Card.Content>
-              <Title style={styles.cardTitle}>Conexões Recentes</Title>
+              <Title style={[styles.cardTitle, { color: paperTheme.colors.onSurface }]}>Conexões Recentes</Title>
               {stats.recentConnections.slice(0, 5).map((log, index) => (
                 <View key={index} style={styles.logItem}>
                   <View style={styles.logInfo}>
-                    <Paragraph style={styles.logEvent}>{log.event}</Paragraph>
-                    <Paragraph style={styles.logTime}>
+                    <Paragraph style={[styles.logEvent, { color: paperTheme.colors.onSurface }]}>{log.event}</Paragraph>
+                    <Paragraph style={[styles.logTime, { color: paperTheme.colors.onSurfaceVariant }]}>
                       {new Date(log.timestamp).toLocaleString()}
                     </Paragraph>
                   </View>
@@ -195,6 +196,9 @@ const DashboardScreen: React.FC = () => {
         icon="bluetooth"
         label="Scanner"
         onPress={() => {/* Navigate to scanner */}}
+        color={paperTheme.colors.onPrimary}
+        customSize={56}
+        theme={{ colors: { primary: paperTheme.colors.primary } }}
       />
     </View>
   );
@@ -203,7 +207,6 @@ const DashboardScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F5F5F5',
   },
   loadingContainer: {
     flex: 1,

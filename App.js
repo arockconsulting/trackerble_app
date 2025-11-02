@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,8 +7,14 @@ import {
   TouchableOpacity,
   Alert,
   ScrollView,
+  Animated,
+  Dimensions,
+  RefreshControl,
 } from 'react-native';
 import { authApi, tagsApi, familiesApi } from './api';
+import { Provider as PaperProvider, useTheme } from 'react-native-paper';
+import { theme } from './src/theme/theme';
+import { LinearGradient } from 'expo-linear-gradient';
 let BleManagerCls = null;
 try {
   // Optional dependency – only available after installing and building Dev Client
@@ -17,37 +23,47 @@ try {
 } catch (_) {
   BleManagerCls = null;
 }
-import { PermissionsAndroid, Platform } from 'react-native';
+import { PermissionsAndroid, Platform, Image, Linking } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Location from 'expo-location';
 
-const mockTags = [
-  {
-    id: '1',
-    name: 'Chaveiro do João',
-    status: 'online',
-    battery: 85,
-    lastSeen: '2 min atrás',
-    location: 'Casa',
-  },
-  {
-    id: '2',
-    name: 'Mochila da Maria',
-    status: 'low-battery',
-    battery: 15,
-    lastSeen: '1 hora atrás',
-    location: 'Escola',
-  },
-  {
-    id: '3',
-    name: 'Carteira do Pedro',
-    status: 'offline',
-    battery: 60,
-    lastSeen: '3 horas atrás',
-    location: 'Shopping',
-  },
-];
+const { width } = Dimensions.get('window');
+
+// Hook para animar entrada de elementos
+const useFadeIn = () => {
+  const fadeAnim = useRef(new Animated.Value(0)).current;
+  
+  useEffect(() => {
+    Animated.timing(fadeAnim, {
+      toValue: 1,
+      duration: 800,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+  
+  return fadeAnim;
+};
+
+// Hook para animar shake
+const useShake = () => {
+  const shakeAnim = useRef(new Animated.Value(0)).current;
+  
+  const shake = () => {
+    Animated.sequence([
+      Animated.timing(shakeAnim, { toValue: 10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: -10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 10, duration: 50, useNativeDriver: true }),
+      Animated.timing(shakeAnim, { toValue: 0, duration: 50, useNativeDriver: true }),
+    ]).start();
+  };
+  
+  return [shakeAnim, shake];
+};
+
+// Removed mock data - only using real API data
 
 function LoginScreen({ onLogin }) {
+  const paperTheme = useTheme();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -85,15 +101,20 @@ function LoginScreen({ onLogin }) {
   };
 
   return (
-    <View style={styles.loginContainer}>
-      <View style={styles.content}>
-        <View style={styles.header}>
-          <View style={styles.logoContainer}>
-            <Text style={styles.logoText}>📱</Text>
+    <ScrollView style={[styles.loginContainer, { backgroundColor: paperTheme.colors.background }]} contentContainerStyle={{flexGrow: 1}}>
+      <LinearGradient
+        colors={[paperTheme.colors.background, paperTheme.colors.surface]}
+        style={styles.gradient}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <View style={styles.logoContainer}>
+              <Text style={styles.logoText}>🏷️</Text>
+              <View style={styles.logoGlow} />
+            </View>
+            <Text style={[styles.title, { color: paperTheme.colors.neonBlue }]}>SAFETYTAG</Text>
+            <Text style={styles.subtitle}>Sistema de Rastreamento de Tags</Text>
           </View>
-          <Text style={styles.title}>BLE Tracker</Text>
-          <Text style={styles.subtitle}>Sua família conectada</Text>
-        </View>
 
         <View style={styles.formContainer}>
           <Text style={styles.formTitle}>Entrar</Text>
@@ -123,15 +144,22 @@ function LoginScreen({ onLogin }) {
             />
           </View>
 
-          <TouchableOpacity 
-            style={[styles.loginButton, loading && styles.loginButtonDisabled]} 
-            onPress={handleLogin}
-            disabled={loading}
+          <LinearGradient
+            colors={[paperTheme.colors.neonBlue, paperTheme.colors.neonPurple]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.loginButtonGradient}
           >
-            <Text style={styles.loginButtonText}>
-              {loading ? 'Entrando...' : 'Entrar'}
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.loginButton, loading && styles.loginButtonDisabled]} 
+              onPress={handleLogin}
+              disabled={loading}
+            >
+              <Text style={styles.loginButtonText}>
+                {loading ? 'Entrando...' : 'Entrar'}
+              </Text>
+            </TouchableOpacity>
+          </LinearGradient>
 
           <Text style={styles.helpText}>
             Use: admin@teste.com / 123456
@@ -139,19 +167,21 @@ function LoginScreen({ onLogin }) {
         </View>
 
         <View style={styles.featuresContainer}>
-          <Text style={styles.featuresTitle}>Recursos</Text>
+          <Text style={[styles.featuresTitle, { color: paperTheme.colors.neonGreen }]}>Recursos</Text>
           <View style={styles.featuresList}>
-            <Text style={styles.featureItem}>📍 Rastreamento em tempo real</Text>
-            <Text style={styles.featureItem}>👥 Gestão familiar</Text>
-            <Text style={styles.featureItem}>🔒 Segurança garantida</Text>
+            <Text style={[styles.featureItem, { color: paperTheme.colors.onSurface }]}>📍 Rastreamento em tempo real</Text>
+            <Text style={[styles.featureItem, { color: paperTheme.colors.onSurface }]}>👥 Gestão de usuários</Text>
+            <Text style={[styles.featureItem, { color: paperTheme.colors.onSurface }]}>🔒 Segurança garantida</Text>
           </View>
         </View>
       </View>
-    </View>
+      </LinearGradient>
+    </ScrollView>
   );
 }
 
 function MainScreen({ onLogout }) {
+  const paperTheme = useTheme();
   const [tags, setTags] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
@@ -163,18 +193,111 @@ function MainScreen({ onLogout }) {
   const [devices, setDevices] = useState([]);
   const [manager, setManager] = useState(null);
   const [connectingId, setConnectingId] = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [currentLocation, setCurrentLocation] = useState(null);
+  const [syncStatus, setSyncStatus] = useState('idle'); // idle, syncing, success, error
   const bleAvailable = !!BleManagerCls;
+  const syncIntervalRef = useRef(null);
+  const fadeAnim = useFadeIn();
+  const [shakeAnim, shake] = useShake();
+  
+  // Animação de pulse para a logo
+  const pulseAnim = useRef(new Animated.Value(1)).current;
+  
+  useEffect(() => {
+    const pulse = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulseAnim, {
+          toValue: 1.1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+        Animated.timing(pulseAnim, {
+          toValue: 1,
+          duration: 2000,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    pulse.start();
+    return () => pulse.stop();
+  }, []);
+
+  // Solicitar permissão de localização
+  const requestLocationPermission = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status === 'granted') {
+        const location = await Location.getCurrentPositionAsync({});
+        setCurrentLocation(location);
+      }
+    } catch (error) {
+      console.error('Error getting location:', error);
+    }
+  };
+
+  // Sincronização contínua com a API
+  const syncLocationToAPI = async () => {
+    if (!currentLocation || tags.length === 0) return;
+    
+    setSyncStatus('syncing');
+    try {
+      // Atualizar localização de cada tag ativa
+      for (const tag of tags) {
+        if (tag.status === 'online' || tag.status === 'active') {
+          await tagsApi.updateTagStatus(tag._id || tag.id, {
+            location: {
+              lat: currentLocation.coords.latitude,
+              lng: currentLocation.coords.longitude,
+            },
+            lastSeen: new Date().toISOString(),
+          });
+        }
+      }
+      setSyncStatus('success');
+      setTimeout(() => setSyncStatus('idle'), 2000);
+    } catch (error) {
+      console.error('Sync error:', error);
+      setSyncStatus('error');
+      setTimeout(() => setSyncStatus('idle'), 2000);
+    }
+  };
 
   // Carregar tags da API quando o componente montar
-  React.useEffect(() => {
+  useEffect(() => {
+    requestLocationPermission();
     loadTags();
+    
+    // Inicializar BLE Manager
     if (bleAvailable && !manager) {
-      try { setManager(new BleManagerCls()); } catch (_) {}
+      try { 
+        const newManager = new BleManagerCls();
+        setManager(newManager);
+        
+        // Configurar listener de mudanças de estado
+        newManager.onStateChange((state) => {
+          console.log('BLE State changed:', state);
+          if (state === 'PoweredOn') {
+            console.log('Bluetooth está ativado e pronto');
+          }
+        }, true);
+      } catch (error) {
+        console.error('Error initializing BLE Manager:', error);
+      }
     }
+
+    // Iniciar sincronização contínua a cada 30 segundos
+    syncIntervalRef.current = setInterval(() => {
+      syncLocationToAPI();
+    }, 30000);
+
     return () => {
       try { manager && manager.destroy(); } catch (_) {}
+      if (syncIntervalRef.current) {
+        clearInterval(syncIntervalRef.current);
+      }
     };
-  }, []);
+  }, [currentLocation, tags]);
 
   const loadTags = async () => {
     try {
@@ -182,19 +305,27 @@ function MainScreen({ onLogout }) {
       setTags(response);
     } catch (error) {
       console.error('Error loading tags:', error);
-      // Usar dados mockados em caso de erro
-      setTags(mockTags);
+      Alert.alert('Erro', 'Não foi possível carregar as tags');
+      setTags([]);
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
+  };
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await requestLocationPermission();
+    await loadTags();
+    await syncLocationToAPI();
   };
 
   const getStatusColor = (status) => {
     switch (status) {
-      case 'online': return '#10b981';
-      case 'low-battery': return '#f59e0b';
-      case 'offline': return '#ef4444';
-      default: return '#6b7280';
+      case 'online': return paperTheme.colors.neonGreen; // #00ff88
+      case 'low-battery': return paperTheme.colors.neonOrange; // #ff6b35
+      case 'offline': return paperTheme.colors.neonPink; // #ff0080
+      default: return paperTheme.colors.tech500; // #64748b
     }
   };
 
@@ -271,40 +402,212 @@ function MainScreen({ onLogout }) {
 
   const requestBlePermissions = async () => {
     if (Platform.OS !== 'android') return true;
-    const granted = await PermissionsAndroid.requestMultiple([
-      PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-      PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-      PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-    ]);
-    return Object.values(granted).every(v => v === PermissionsAndroid.RESULTS.GRANTED);
+    try {
+      if (Platform.Version >= 31) {
+        // Android 12+ (API 31+): BLUETOOTH_SCAN e BLUETOOTH_CONNECT
+        const permissions = [
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+        ];
+        
+        // Se ainda não temos permissão de localização, pedir também
+        const hasLocation = await PermissionsAndroid.check(
+          PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION
+        );
+        if (!hasLocation) {
+          permissions.push(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
+        }
+        
+        const granted = await PermissionsAndroid.requestMultiple(permissions);
+        const scanOk = granted['android.permission.BLUETOOTH_SCAN'] === PermissionsAndroid.RESULTS.GRANTED;
+        const connectOk = granted['android.permission.BLUETOOTH_CONNECT'] === PermissionsAndroid.RESULTS.GRANTED;
+        
+        if (!scanOk || !connectOk) {
+          Alert.alert(
+            'Permissões Necessárias',
+            'Este app precisa das permissões de Bluetooth para escanear tags. Por favor, conceda as permissões nas configurações.',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              { text: 'Abrir Configurações', onPress: () => Linking.openSettings() }
+            ]
+          );
+          return false;
+        }
+        
+        return true;
+      }
+      // Android 10/11 e inferiores: localização necessária para scan BLE
+      const fine = await PermissionsAndroid.request(
+        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+        {
+          title: 'Permissão de Localização',
+          message: 'Este app precisa de acesso à localização para escanear dispositivos Bluetooth.',
+          buttonNeutral: 'Perguntar depois',
+          buttonNegative: 'Cancelar',
+          buttonPositive: 'OK',
+        }
+      );
+      return fine === PermissionsAndroid.RESULTS.GRANTED;
+    } catch (e) {
+      console.error('Erro ao solicitar permissões BLE:', e);
+      Alert.alert('Erro', 'Erro ao solicitar permissões de Bluetooth: ' + e.message);
+      return false;
+    }
   };
 
   const startScan = async () => {
     const ok = await requestBlePermissions();
     if (!ok) {
-      Alert.alert('Permissão', 'Permissões de Bluetooth/Localização necessárias');
       return;
     }
-    if (!bleAvailable) {
-      Alert.alert('BLE não disponível', 'Instale o Dev Client e a lib de BLE para usar o scanner.');
+    if (!bleAvailable || !manager) {
+      Alert.alert('BLE não disponível', 'O Bluetooth não está disponível. Verifique se está ativado.');
       return;
     }
-    setDevices([]);
-    setIsScanning(true);
-    manager && manager.startDeviceScan(null, null, (error, device) => {
-      if (error) {
-        console.warn('Scan error:', error);
-        setIsScanning(false);
+
+    try {
+      // Em muitos dispositivos, o scan falha se os Serviços de Localização estiverem desligados
+      try {
+        const servicesOn = await Location.hasServicesEnabledAsync();
+        if (!servicesOn) {
+          Alert.alert(
+            'Localização desativada',
+            'Ative os serviços de localização para permitir o escaneamento BLE.',
+            [
+              { text: 'Cancelar', style: 'cancel' },
+              { text: 'Abrir Configurações', onPress: () => Linking.openSettings() }
+            ]
+          );
+          return;
+        }
+      } catch (_) {}
+
+      // Verificar estado do Bluetooth
+      const state = await manager.state();
+      console.log('Bluetooth state:', state);
+      
+      if (state !== 'PoweredOn') {
+        Alert.alert('Bluetooth Desativado', 'Por favor, ative o Bluetooth nas configurações do dispositivo.');
         return;
       }
-      if (device) {
-        setDevices(prev => {
-          if (prev.find(d => d.id === device.id)) return prev.map(d => d.id === device.id ? device : d);
-          return [...prev, device];
+
+      // Pequeno delay após permissões para estabilidade do adapter
+      await new Promise(resolve => setTimeout(resolve, 600));
+
+      setDevices([]);
+      setIsScanning(true);
+      
+      // Tentar reiniciar o BLE Manager se necessário
+      let scanManager = manager;
+      
+      try {
+        // Tentar parar qualquer scan anterior
+        try {
+          await scanManager.stopDeviceScan();
+        } catch (e) {
+          console.log('Nenhum scan anterior para parar');
+        }
+        
+        // Aguardar um pouco para estabilizar
+        await new Promise(resolve => setTimeout(resolve, 200));
+        
+        console.log('Iniciando scan BLE...');
+        
+        // Opção 1: Scan com callback simplificado
+        scanManager.startDeviceScan(null, null, (error, device) => {
+          if (error) {
+            console.error('Scan callback error:', error);
+            // Tentar continuar mesmo com erro
+            return;
+          }
+          if (device) {
+            console.log('Dispositivo encontrado:', device.id, device.name);
+            setDevices(prev => {
+              if (prev.find(d => d.id === device.id)) {
+                return prev.map(d => d.id === device.id ? device : d);
+              }
+              return [...prev, device];
+            });
+          }
         });
+        
+        console.log('✅ Scan iniciado com sucesso');
+        
+      } catch (scanError) {
+        console.error('❌ Erro ao iniciar scan:', scanError);
+        
+        // Se o erro for o bug conhecido, tentar reconectar o manager
+        if (scanError.reason && scanError.reason.includes('Parameter specified as non-null is null')) {
+          console.log('🔄 Tentando reconectar BLE Manager...');
+          
+          try {
+            // Destruir manager atual
+            scanManager.destroy();
+            
+            // Aguardar
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            // Criar novo manager
+            const newManager = new BleManagerCls();
+            setManager(newManager);
+            scanManager = newManager;
+            
+            // Aguardar estado pronto
+            await new Promise(resolve => setTimeout(resolve, 500));
+            
+            // Tentar scan novamente
+            scanManager.startDeviceScan(null, null, (error, device) => {
+              if (!error && device) {
+                setDevices(prev => {
+                  if (prev.find(d => d.id === device.id)) {
+                    return prev.map(d => d.id === device.id ? device : d);
+                  }
+                  return [...prev, device];
+                });
+              }
+            });
+            
+            console.log('✅ Scan reiniciado com sucesso após reconexão');
+          } catch (retryError) {
+            console.error('❌ Erro ao reconectar manager:', retryError);
+            throw retryError;
+          }
+        } else {
+          throw scanError;
+        }
       }
-    });
-    setTimeout(() => stopScan(), 10000);
+      
+      // Parar scan após 15 segundos
+      setTimeout(() => stopScan(), 15000);
+    } catch (error) {
+      console.error('Error starting scan:', error);
+      console.error('Error details:', {
+        message: error.message,
+        reason: error.reason,
+        code: error.errorCode,
+        errorJSON: JSON.stringify(error, null, 2)
+      });
+      
+      let errorMessage = 'Erro ao iniciar scan de Bluetooth.';
+      
+      if (error.reason) {
+        errorMessage += `\n\nMotivo: ${error.reason}`;
+      }
+      
+      if (error.errorCode) {
+        errorMessage += `\n\nCódigo: ${error.errorCode}`;
+      }
+      
+      Alert.alert(
+        'Erro no Scan Bluetooth',
+        errorMessage,
+        [
+          { text: 'OK', style: 'cancel' },
+          { text: 'Ver Configurações', onPress: () => Linking.openSettings() }
+        ]
+      );
+      setIsScanning(false);
+    }
   };
 
   const stopScan = () => {
@@ -337,19 +640,78 @@ function MainScreen({ onLogout }) {
     }
   };
 
-  return (
-    <View style={styles.mainContainer}>
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>Minhas Tags</Text>
-        <Text style={styles.headerSubtitle}>
-          {tags.length} tag{tags.length !== 1 ? 's' : ''} encontrada{tags.length !== 1 ? 's' : ''}
-        </Text>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Text style={styles.logoutText}>Sair</Text>
-        </TouchableOpacity>
-      </View>
+  const getSyncIndicatorColor = () => {
+    switch (syncStatus) {
+      case 'syncing': return '#00d4ff';
+      case 'success': return '#00ff88';
+      case 'error': return '#ff6b35';
+      default: return '#64748b';
+    }
+  };
 
-      {showAdd && (
+  const getSyncIndicatorText = () => {
+    switch (syncStatus) {
+      case 'syncing': return 'Sincronizando...';
+      case 'success': return 'Sincronizado';
+      case 'error': return 'Erro na sincronização';
+      default: return 'Sincronização automática';
+    }
+  };
+
+  return (
+    <View style={[styles.mainContainer, { backgroundColor: paperTheme.colors.background }]}>
+      <LinearGradient
+        colors={['#0a0e1a', '#1e293b']}
+        style={styles.gradient}
+      >
+        <View style={styles.header}>
+          <View style={styles.headerTop}>
+            <View style={styles.headerLeft}>
+              <Animated.View 
+                style={[
+                  styles.logoContainer,
+                  { transform: [{ scale: pulseAnim }] }
+                ]}
+              >
+                <Image 
+                  source={require('./assets/logo-saf.png')} 
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                />
+                <View style={styles.logoGlow} />
+              </Animated.View>
+              <View style={styles.headerTextContainer}>
+                <Text style={styles.headerTitle}>SafetyTag</Text>
+                <Text style={styles.headerSubtitle}>
+                  {tags.length} tag{tags.length !== 1 ? 's' : ''} cadastrada{tags.length !== 1 ? 's' : ''}
+                </Text>
+              </View>
+            </View>
+            <TouchableOpacity 
+              style={styles.logoutButton} 
+              onPress={handleLogout}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.logoutText}>Sair</Text>
+            </TouchableOpacity>
+          </View>
+          
+          {/* Status de Sincronização */}
+          <Animated.View 
+            style={[
+              styles.syncIndicator,
+              { 
+                opacity: fadeAnim,
+                backgroundColor: getSyncIndicatorColor(),
+              }
+            ]}
+          >
+            <View style={[styles.syncDot, { backgroundColor: getSyncIndicatorColor() }]} />
+            <Text style={styles.syncText}>{getSyncIndicatorText()}</Text>
+          </Animated.View>
+        </View>
+
+        {showAdd && (
         <View style={styles.formContainer}>
           <Text style={styles.formTitle}>Adicionar Tag</Text>
           <View style={styles.inputContainer}>
@@ -389,50 +751,117 @@ function MainScreen({ onLogout }) {
             </TouchableOpacity>
           </View>
         </View>
-      )}
+        )}
 
-      <ScrollView style={styles.tagsContainer} showsVerticalScrollIndicator={false}>
-        {tags.map((tag) => (
-          <TouchableOpacity
+        <ScrollView 
+        style={styles.tagsContainer} 
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor="#00d4ff"
+            colors={['#00d4ff']}
+          />
+        }
+      >
+        {tags.map((tag, index) => (
+          <Animated.View
             key={tag.id}
-            onPress={() => handleTagPress(tag)}
-            style={styles.tagCard}
+            style={{
+              opacity: fadeAnim,
+              transform: [{
+                translateY: fadeAnim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [50, 0],
+                }),
+              }],
+            }}
           >
-            <View style={styles.tagHeader}>
-              <Text style={styles.tagName}>{tag.name}</Text>
-              <View style={styles.tagStatus}>
-                <View 
-                  style={[
-                    styles.statusDot, 
-                    { backgroundColor: getStatusColor(tag.status) }
-                  ]} 
-                />
-                <Text style={styles.statusText}>
-                  {getStatusText(tag.status)}
-                </Text>
-              </View>
-            </View>
+            <TouchableOpacity
+              onPress={() => handleTagPress(tag)}
+              style={styles.tagCard}
+              activeOpacity={0.8}
+            >
+              <LinearGradient
+                colors={['#1e293b', '#0f172a']}
+                style={styles.tagGradient}
+              >
+                <View style={styles.tagHeader}>
+                  <Text style={styles.tagName}>{tag.name}</Text>
+                  <View style={styles.tagStatus}>
+                    <View 
+                      style={[
+                        styles.statusDot, 
+                        { backgroundColor: getStatusColor(tag.status) }
+                      ]} 
+                    />
+                    <Text style={styles.statusText}>
+                      {getStatusText(tag.status)}
+                    </Text>
+                  </View>
+                </View>
 
-            <View style={styles.tagDetails}>
-              <Text style={styles.detailText}>📍 {tag.location}</Text>
-              <Text style={styles.detailText}>⏰ {tag.lastSeen}</Text>
-              <Text style={styles.detailText}>🔋 {tag.battery}%</Text>
-            </View>
-          </TouchableOpacity>
+                <View style={styles.tagDetails}>
+                  <Text style={styles.detailText}>📍 {tag.location || 'Localização não disponível'}</Text>
+                  <Text style={styles.detailText}>⏰ {tag.lastSeen || 'Nunca'}</Text>
+                  <Text style={styles.detailText}>🔋 {tag.battery || 0}%</Text>
+                </View>
+              </LinearGradient>
+            </TouchableOpacity>
+          </Animated.View>
         ))}
-      </ScrollView>
+        </ScrollView>
 
-      <TouchableOpacity style={styles.addButton} onPress={handleAddTag}>
-        <Text style={styles.addButtonText}>+ Adicionar Tag</Text>
-      </TouchableOpacity>
+        <View style={styles.actionButtonsContainer}>
+        <TouchableOpacity 
+          style={styles.actionButton} 
+          onPress={handleAddTag}
+          activeOpacity={0.8}
+        >
+          <LinearGradient
+            colors={['#00ff88', '#00d4ff']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.actionButtonGradient}
+          >
+            <Text style={styles.actionButtonIcon}>+</Text>
+            <Text style={styles.actionButtonText}>Adicionar</Text>
+          </LinearGradient>
+        </TouchableOpacity>
 
-      <TouchableOpacity style={[styles.addButton, { backgroundColor: '#0ea5e9' }]} onPress={() => setShowScanner(true)}>
-        <Text style={styles.addButtonText}>🔎 Escanear BLE</Text>
-      </TouchableOpacity>
+        <TouchableOpacity 
+          style={styles.actionButton} 
+          onPress={() => setShowScanner(true)}
+          activeOpacity={0.8}
+        >
+          <LinearGradient
+            colors={['#00d4ff', '#0ea5e9']}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={styles.actionButtonGradient}
+          >
+            <Text style={styles.actionButtonIcon}>🔎</Text>
+            <Text style={styles.actionButtonText}>Escanear</Text>
+          </LinearGradient>
+        </TouchableOpacity>
+        </View>
 
-      {showScanner && (
+        {showScanner && (
         <View style={[styles.formContainer, { marginHorizontal: 20 }]}> 
           <Text style={styles.formTitle}>Scanner BLE</Text>
+          
+          {/* Botão para solicitar permissões */}
+          <TouchableOpacity 
+            style={[styles.loginButton, { backgroundColor: '#ff6b35', marginBottom: 12 }]} 
+            onPress={async () => {
+              console.log('🔧 Botão de permissões pressionado');
+              await requestBlePermissions(true);
+            }}
+          >
+            <Text style={styles.loginButtonText}>🔐 Solicitar Permissões</Text>
+          </TouchableOpacity>
+          
           <View style={{ flexDirection: 'row', gap: 12, marginBottom: 12 }}>
             <TouchableOpacity style={[styles.loginButton, !bleAvailable && styles.loginButtonDisabled]} onPress={isScanning ? stopScan : startScan} disabled={!bleAvailable}>
               <Text style={styles.loginButtonText}>{isScanning ? 'Parar' : 'Iniciar'}</Text>
@@ -465,7 +894,8 @@ function MainScreen({ onLogout }) {
             )}
           </ScrollView>
         </View>
-      )}
+        )}
+      </LinearGradient>
     </View>
   );
 }
@@ -482,24 +912,27 @@ export default function App() {
   };
 
   return (
-    <>
+    <PaperProvider theme={theme}>
       {isLoggedIn ? (
         <MainScreen onLogout={handleLogout} />
       ) : (
         <LoginScreen onLogin={handleLogin} />
       )}
-    </>
+    </PaperProvider>
   );
 }
 
 const styles = StyleSheet.create({
   loginContainer: {
     flex: 1,
-    backgroundColor: '#667eea',
+    backgroundColor: '#0a0e1a',
+  },
+  gradient: {
+    flex: 1,
   },
   mainContainer: {
     flex: 1,
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#0a0e1a',
   },
   content: {
     flex: 1,
@@ -508,41 +941,37 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   header: {
-    alignItems: 'center',
-    marginBottom: 40,
-  },
-  logoContainer: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 20,
-  },
-  logoText: {
-    fontSize: 40,
+    paddingHorizontal: 20,
+    paddingTop: 16,
+    paddingBottom: 12,
+    alignItems: 'flex-start',
   },
   title: {
-    fontSize: 32,
+    fontSize: 28,
     fontWeight: 'bold',
-    color: 'white',
     marginBottom: 8,
+    letterSpacing: 1,
   },
   subtitle: {
-    fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.9)',
+    fontSize: 14,
+    color: '#94a3b8',
   },
   formContainer: {
-    backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    borderRadius: 20,
+    backgroundColor: '#1e293b',
+    borderRadius: 24,
     padding: 30,
     marginBottom: 30,
-    shadowColor: '#000',
+    borderWidth: 1,
+    borderColor: '#334155',
+    shadowColor: '#00d4ff',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.25,
+    shadowOpacity: 0.3,
     shadowRadius: 20,
     elevation: 10,
+  },
+  loginButtonGradient: {
+    borderRadius: 12,
+    marginTop: 10,
   },
   formTitle: {
     fontSize: 24,
@@ -572,18 +1001,29 @@ const styles = StyleSheet.create({
   },
   loginButton: {
     backgroundColor: '#6366f1',
-    borderRadius: 12,
-    paddingVertical: 15,
+    borderRadius: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 20,
     alignItems: 'center',
+    justifyContent: 'center',
     marginTop: 10,
+    minHeight: 50,
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
   },
   loginButtonDisabled: {
     backgroundColor: '#9ca3af',
+    opacity: 0.6,
   },
   loginButtonText: {
     color: 'white',
-    fontSize: 18,
-    fontWeight: 'bold',
+    fontSize: 16,
+    fontWeight: '700',
+    letterSpacing: 0.3,
+    textAlign: 'center',
   },
   helpText: {
     textAlign: 'center',
@@ -609,41 +1049,50 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   headerTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1e293b',
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#00d4ff',
+    letterSpacing: 0.5,
   },
   headerSubtitle: {
-    fontSize: 16,
-    color: '#64748b',
-    position: 'absolute',
-    top: 60,
-    left: 20,
+    fontSize: 14,
+    color: '#94a3b8',
+    marginTop: 4,
+    fontWeight: '500',
   },
   logoutButton: {
-    backgroundColor: '#ef4444',
-    paddingHorizontal: 15,
-    paddingVertical: 8,
-    borderRadius: 8,
+    backgroundColor: 'rgba(239, 68, 68, 0.2)',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1.5,
+    borderColor: '#ef4444',
+    elevation: 2,
+    shadowColor: '#ef4444',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
   },
   logoutText: {
-    color: 'white',
-    fontWeight: 'bold',
+    color: '#ef4444',
+    fontWeight: '700',
+    fontSize: 13,
+    letterSpacing: 0.5,
   },
   tagsContainer: {
     flex: 1,
     paddingHorizontal: 20,
   },
   tagCard: {
-    backgroundColor: 'white',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12,
+    backgroundColor: 'transparent',
+    borderRadius: 20,
+    marginBottom: 16,
+    marginHorizontal: 4,
+    elevation: 6,
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
   },
   tagHeader: {
     flexDirection: 'row',
@@ -672,25 +1121,145 @@ const styles = StyleSheet.create({
     color: '#64748b',
     fontWeight: '500',
   },
-  tagDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
   detailText: {
     fontSize: 12,
-    color: '#64748b',
+    color: '#cbd5e1',
     flex: 1,
+    fontWeight: '500',
+  },
+  headerTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  logoContainer: {
+    width: 50,
+    height: 50,
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 12,
+    position: 'relative',
+    overflow: 'visible',
+  },
+  logoGlow: {
+    position: 'absolute',
+    width: 60,
+    height: 60,
+    borderRadius: 15,
+    backgroundColor: '#00d4ff',
+    opacity: 0.15,
+    shadowColor: '#00d4ff',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.8,
+    shadowRadius: 12,
+    zIndex: 0,
+  },
+  logoEmoji: {
+    fontSize: 28,
+    zIndex: 1,
+  },
+  logoImage: {
+    width: 38,
+    height: 38,
+    zIndex: 1,
+  },
+  headerTextContainer: {
+    flex: 1,
+    justifyContent: 'center',
+  },
+  syncIndicator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 20,
+    alignSelf: 'flex-start',
+  },
+  syncDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 8,
+  },
+  syncText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
   addButton: {
     backgroundColor: '#6366f1',
     margin: 20,
-    paddingVertical: 15,
-    borderRadius: 12,
+    paddingVertical: 16,
+    paddingHorizontal: 24,
+    borderRadius: 16,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 52,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
   },
   addButtonText: {
     color: 'white',
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
+  actionButtonsContainer: {
+    flexDirection: 'row',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 12,
+    backgroundColor: 'transparent',
+  },
+  actionButton: {
+    flex: 1,
+    borderRadius: 20,
+    overflow: 'hidden',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+  },
+  actionButtonGradient: {
+    paddingVertical: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 60,
+  },
+  actionButtonIcon: {
+    fontSize: 24,
+    color: 'white',
+    marginBottom: 4,
+  },
+  actionButtonText: {
+    color: 'white',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+    textAlign: 'center',
+  },
+  tagGradient: {
+    padding: 20,
+    borderRadius: 20,
+  },
+  tagDetails: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(148, 163, 184, 0.2)',
   },
 });

@@ -25,25 +25,47 @@ const ScannerScreen: React.FC = () => {
 
   const requestPermissions = async () => {
     if (Platform.OS === 'android') {
-      const granted = await PermissionsAndroid.requestMultiple([
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-        PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-      ]);
-      
-      const allGranted = Object.values(granted).every(
-        permission => permission === PermissionsAndroid.RESULTS.GRANTED
-      );
-      
-      if (!allGranted) {
-        Alert.alert(
-          'Permissões Necessárias',
-          'Este app precisa das permissões de localização e Bluetooth para funcionar corretamente.',
-          [{ text: 'OK' }]
+      try {
+        let permissions = [];
+        
+        // Android 12+ (API 31+): BLUETOOTH_SCAN e BLUETOOTH_CONNECT
+        if (Platform.Version >= 31) {
+          permissions = [
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
+            PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
+          ];
+        } else {
+          // Android < 12: precisa apenas de localização para BLE scan
+          permissions = [
+            PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
+            PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
+          ];
+        }
+        
+        const granted = await PermissionsAndroid.requestMultiple(permissions);
+        
+        const allGranted = Object.values(granted).every(
+          permission => permission === PermissionsAndroid.RESULTS.GRANTED
         );
+        
+        if (!allGranted) {
+          Alert.alert(
+            'Permissões Necessárias',
+            'Este app precisa das permissões de localização e Bluetooth para escanear tags BLE.',
+            [{ text: 'OK' }]
+          );
+          return false;
+        }
+        
+        return true;
+      } catch (error) {
+        console.error('Erro ao solicitar permissões:', error);
+        Alert.alert('Erro', 'Erro ao solicitar permissões necessárias.');
+        return false;
       }
     }
+    return true;
   };
 
   const handleStartScan = async () => {
@@ -56,10 +78,22 @@ const ScannerScreen: React.FC = () => {
       return;
     }
 
+    // Solicitar permissões antes de escanear
+    const hasPermissions = await requestPermissions();
+    if (!hasPermissions) {
+      Alert.alert(
+        'Permissões Necessárias',
+        'Por favor, conceda as permissões de localização e Bluetooth para escanear dispositivos.',
+        [{ text: 'OK' }]
+      );
+      return;
+    }
+
     try {
       await startScan();
     } catch (error) {
-      Alert.alert('Erro', 'Não foi possível iniciar o scanner BLE');
+      console.error('Erro ao iniciar scan:', error);
+      Alert.alert('Erro', 'Não foi possível iniciar o scanner BLE. Verifique as permissões.');
     }
   };
 
